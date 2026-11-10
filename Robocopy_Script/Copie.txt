@@ -1,0 +1,8 @@
+robocopy "E:\Reste\Docs" "P:\Reste\Docs" /MIR /MT:16 /XD "System Volume Information" "$Recycle.Bin" /XF "desktop.ini" "thumbs.db" /R:0 /W:0
+robocopy "E:\Photos" "P:\Photos" /MIR /MT:16 /XD "System Volume Information" "$Recycle.Bin" /XF "desktop.ini" "thumbs.db" /R:0 /W:0
+robocopy "E:\Musique" "P:\Musique" /MIR /MT:16 /XD "System Volume Information" "$Recycle.Bin" /XF "desktop.ini" "thumbs.db" /R:0 /W:0
+robocopy "E:\Moi" "P:\Moi" /MIR /MT:16 /XD "System Volume Information" "$Recycle.Bin" /XF "desktop.ini" "thumbs.db" /R:0 /W:0
+robocopy "D:\Jeux" "P:\Jeux" /MIR /MT:16 /XD "System Volume Information" "$Recycle.Bin" /XF "desktop.ini" "thumbs.db" /R:0 /W:0
+robocopy "D:\Hacking" "P:\Hacking" /MIR /MT:16 /XD "System Volume Information" "$Recycle.Bin" /XF "desktop.ini" "thumbs.db" /R:0 /W:0
+robocopy "E:\Documents" "P:\Documents" /MIR /MT:16 /XD "System Volume Information" "$Recycle.Bin" /XF "desktop.ini" "thumbs.db" /R:0 /W:0
+robocopy "D:\App" "P:\App" /MIR /MT:16 /XD "System Volume Information" "$Recycle.Bin" /XF "desktop.ini" "thumbs.db" /R:0 /W:0

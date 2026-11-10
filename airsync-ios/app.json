@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "SyncVault",
+    "slug": "syncvault",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "scheme": "syncvault",
+    "splash": {
+      "backgroundColor": "#0d1117"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.syncvault.app",
+      "infoPlist": {
+        "UIBackgroundModes": [
+          "audio",
+          "fetch"
+        ],
+        "NSLocalNetworkUsageDescription": "SyncVault nécessite l'accès au réseau local pour la détection AirDrop P2P et le transfert ultra-rapide avec votre PC Windows.",
+        "NSBonjourServices": [
+          "_airsync._tcp",
+          "_sync._tcp"
+        ]
+      }
+    }
+  }
+}
