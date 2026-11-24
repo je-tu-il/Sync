@@ -15,14 +15,9 @@
       "bundleIdentifier": "com.syncvault.app",
       "infoPlist": {
         "UIBackgroundModes": [
-          "audio",
-          "fetch"
+          "audio"
         ],
-        "NSLocalNetworkUsageDescription": "SyncVault nécessite l'accès au réseau local pour la détection AirDrop P2P et le transfert ultra-rapide avec votre PC Windows.",
-        "NSBonjourServices": [
-          "_airsync._tcp",
-          "_sync._tcp"
-        ]
+        "NSLocalNetworkUsageDescription": "SyncVault se connecte à votre ordinateur sur le réseau local pour accéder à vos notes et fichiers audio."
       }
     }
   }

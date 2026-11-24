@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, View, Text, TouchableOpacity, SafeAreaView, StatusBar, ActivityIndicator } from 'react-native';
+import { StyleSheet, View, Text, TouchableOpacity, SafeAreaView, StatusBar, ActivityIndicator, Alert } from 'react-native';
 import { Radio, FileText, Headphones, ChevronLeft } from 'lucide-react-native';
 import { syncEngine, SyncLogEntry } from './src/services/syncEngine';
 import { obsidianParser } from './src/services/obsidianParser';
@@ -45,6 +45,7 @@ export default function App() {
 
   const initApp = async () => {
     await syncEngine.init();
+    setServerUrl(syncEngine.getServerUrl());
     loadVaultData();
     loadAudioData('podcasts');
   };
@@ -112,7 +113,7 @@ export default function App() {
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="light-content" backgroundColor="#0f172a" />
 
-      {/* Barre supérieure avec indicateur AirDrop P2P */}
+      {/* Barre supérieure avec indicateur Réseau local */}
       <View style={styles.topNavbar}>
         {activeTab === 'obsidian' && activeNote ? (
           <TouchableOpacity
@@ -126,7 +127,7 @@ export default function App() {
         ) : (
           <View style={styles.brandContainer}>
             <Text style={styles.brandTitle}>SyncVault</Text>
-            <Text style={styles.brandSub}>AirDrop P2P & Reader</Text>
+            <Text style={styles.brandSub}>Réseau local & Reader</Text>
           </View>
         )}
 
@@ -146,13 +147,19 @@ export default function App() {
             hostStatus={hostStatus}
             serverUrl={serverUrl}
             logs={syncLogs}
-            onUpdateServerUrl={url => {
-              setServerUrl(url);
-              syncEngine.setServerUrl(url);
+            onUpdateServerUrl={async url => {
+              try {
+                await syncEngine.setServerUrl(url);
+                setServerUrl(syncEngine.getServerUrl());
+                setActiveNote(null);
+                await Promise.all([loadVaultData(), loadAudioData('podcasts')]);
+              } catch (error) {
+                Alert.alert('Adresse du serveur', error instanceof Error ? error.message : 'Adresse indisponible.');
+              }
             }}
-            onRefreshProximity={() => {
-              syncEngine.checkProximity();
-              loadVaultData();
+            onRefreshProximity={async () => {
+              await syncEngine.checkProximity();
+              await loadVaultData();
             }}
           />
         )}

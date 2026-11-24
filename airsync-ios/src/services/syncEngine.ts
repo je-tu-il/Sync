@@ -24,6 +24,7 @@ type SyncStateListener = (state: {
 
 class SyncEngine {
   private serverUrl: string = DEFAULT_HOST;
+  private proximityCheck = 0;
   private isNearby: boolean = false;
   private isSyncing: boolean = false;
   private hostStatus: SyncHostStatus | null = null;
@@ -43,31 +44,33 @@ class SyncEngine {
   }
 
   async setServerUrl(url: string): Promise<void> {
-    this.serverUrl = url.trim().replace(/\/$/, '');
+    const normalized = url.trim().replace(/\/+$/, '');
+    if (!/^https?:\/\/(?:\[[0-9a-f:]+\]|[\w.-]+)(?::\d{1,5})?$/i.test(normalized)) {
+      throw new Error('Saisissez une adresse HTTP ou HTTPS avec le port du PC, si nécessaire.');
+    }
+    this.serverUrl = normalized;
+    this.hostStatus = null;
+    this.isNearby = false;
+    this.proximityCheck += 1;
+    this.notify();
     await storage.setItem(SERVER_HOST_KEY, this.serverUrl);
     await this.checkProximity();
   }
 
   // Vérifier la proximité du PC Windows (Mode Hors-Ligne Direct AirDrop P2P)
   async checkProximity(): Promise<boolean> {
+    const check = ++this.proximityCheck;
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 2000); // 2 secondes max pour réactivité
-
-      const res = await fetch(`${this.serverUrl}/api/status`, {
-        signal: controller.signal
-      });
-      clearTimeout(timeoutId);
-
-      if (res.ok) {
-        const data = await res.json();
+      const data = await this.request('/api/status', response => response.json(), 2000);
+      if (check !== this.proximityCheck) return false;
+      if (data && typeof data === 'object') {
         this.isNearby = true;
         this.hostStatus = {
           online: true,
           deviceName: data.deviceName || 'Windows-PC',
           ip: data.ip,
           port: data.port,
-          protocol: data.protocol || 'AirSync-P2P',
+          protocol: data.protocol || 'HTTP local',
           integrityCheck: data.integrityCheck || 'SHA-256'
         };
         this.notify();
@@ -77,44 +80,33 @@ class SyncEngine {
       // Échec de connexion de proximité
     }
 
-    this.isNearby = false;
-    this.hostStatus = null;
-    this.notify();
+    if (check === this.proximityCheck) {
+      this.isNearby = false;
+      this.hostStatus = null;
+      this.notify();
+    }
     return false;
   }
 
   // Récupérer l'arborescence du coffre Obsidian
   async fetchVaultTree(): Promise<VaultTreeItem[]> {
-    if (!this.isNearby) {
-      const cached = await storage.getObject<VaultTreeItem[]>('@cached_vault_tree', []);
-      return cached;
-    }
-
-    try {
-      const res = await fetch(`${this.serverUrl}/api/vault/tree`);
-      if (res.ok) {
-        const data = await res.json();
-        await storage.setObject('@cached_vault_tree', data.tree || []);
-        return data.tree || [];
-      }
-    } catch (err) {
-      console.warn('Fetch vault error:', err);
-    }
-    return await storage.getObject<VaultTreeItem[]>('@cached_vault_tree', []);
+    return this.fetchList<VaultTreeItem>('/api/vault/tree', 'vault_tree', 'tree');
   }
 
   // Récupérer le contenu d'une note avec validation d'intégrité SHA-256
   async fetchNoteContent(relPath: string): Promise<{ content: string; verification: IntegrityVerificationResult }> {
-    const res = await fetch(`${this.serverUrl}/api/vault/file?path=${encodeURIComponent(relPath)}`);
-    if (!res.ok) {
-      throw new Error(`Erreur lors du téléchargement de la note (${res.status})`);
-    }
-
-    const content = await res.text();
-    const serverSha = res.headers.get('X-File-SHA256') || '';
+    const host = this.serverUrl;
+    const { content, serverSha } = await this.request(
+      `/api/vault/file?path=${encodeURIComponent(relPath)}`,
+      async response => ({
+        content: await response.text(),
+        serverSha: response.headers.get('X-File-SHA256') || ''
+      })
+    );
 
     // Calcul du SHA-256 local
     const localSha = await integrityChecker.calculateTextSha256(content);
+    if (host !== this.serverUrl) throw new Error('Le serveur a changé pendant le chargement.');
     const verification = integrityChecker.verifyHashMatch(localSha, serverSha, relPath);
 
     // Journaliser
@@ -133,22 +125,37 @@ class SyncEngine {
 
   // Récupérer la liste des pistes audio (Podcasts / Musique)
   async fetchMediaList(type: 'podcasts' | 'music'): Promise<AudioTrack[]> {
-    if (!this.isNearby) {
-      return await storage.getObject<AudioTrack[]>(`@cached_tracks_${type}`, []);
-    }
+    return this.fetchList<AudioTrack>(`/api/media/list?type=${type}`, `tracks_${type}`, 'tracks');
+  }
 
-    try {
-      const res = await fetch(`${this.serverUrl}/api/media/list?type=${type}`);
-      if (res.ok) {
-        const data = await res.json();
-        const tracks: AudioTrack[] = data.tracks || [];
-        await storage.setObject(`@cached_tracks_${type}`, tracks);
-        return tracks;
+  private async fetchList<T>(path: string, cacheName: string, field: string): Promise<T[]> {
+    const host = this.serverUrl;
+    const key = `@syncvault_cache:${host}:${cacheName}`;
+    if (this.isNearby) {
+      try {
+        const data = await this.request(path, response => response.json());
+        if (host !== this.serverUrl) return [];
+        if (Array.isArray(data?.[field])) {
+          await storage.setObject(key, data[field]);
+          return host === this.serverUrl ? data[field] : [];
+        }
+      } catch {
+        // Fall back to data previously loaded from this host.
       }
-    } catch (err) {
-      console.warn(`Fetch media error (${type}):`, err);
     }
-    return await storage.getObject<AudioTrack[]>(`@cached_tracks_${type}`, []);
+    return host === this.serverUrl ? await storage.getObject<T[]>(key, []) : [];
+  }
+
+  private async request<T>(path: string, decode: (response: Response) => Promise<T>, timeout = 5000): Promise<T> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeout);
+    try {
+      const response = await fetch(`${this.serverUrl}${path}`, { signal: controller.signal });
+      if (!response.ok) throw new Error(`Le serveur a répondu avec le code ${response.status}.`);
+      return await decode(response);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   private addLog(entry: SyncLogEntry): void {

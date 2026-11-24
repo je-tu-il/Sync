@@ -31,7 +31,7 @@ export const SyncDashboard: React.FC<SyncDashboardProps> = ({
 
   return (
     <View style={styles.container}>
-      {/* 1. Carte de Proximité / AirDrop P2P */}
+      {/* 1. Carte de Proximité / réseau local */}
       <View style={[styles.statusCard, isNearby ? styles.statusNearby : styles.statusOffline]}>
         <View style={styles.statusHeader}>
           {isNearby ? (
@@ -41,7 +41,7 @@ export const SyncDashboard: React.FC<SyncDashboardProps> = ({
           )}
           <View style={{ flex: 1 }}>
             <Text style={styles.statusTitle}>
-              {isNearby ? '🟢 Proximité Détectée (Mode AirDrop P2P)' : '🟠 En attente de connexion directe'}
+              {isNearby ? '🟢 Proximité Détectée (Mode réseau local)' : '🟠 En attente de connexion directe'}
             </Text>
             <Text style={styles.statusSubtitle}>
               {isNearby
@@ -95,7 +95,7 @@ export const SyncDashboard: React.FC<SyncDashboardProps> = ({
             </TouchableOpacity>
           </View>
         ) : (
-          <TouchableOpacity style={styles.urlRow} onPress={() => setIsEditing(true)}>
+          <TouchableOpacity style={styles.urlRow} onPress={() => { setEditingUrl(serverUrl); setIsEditing(true); }}>
             <Text style={styles.urlText}>{serverUrl}</Text>
             <Text style={styles.editHint}>Modifier</Text>
           </TouchableOpacity>
