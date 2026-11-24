@@ -117,6 +117,8 @@ export default function App() {
       <View style={styles.topNavbar}>
         {activeTab === 'obsidian' && activeNote ? (
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Revenir au coffre de notes"
             style={styles.backButton}
             onPress={() => setActiveNote(null)}
             activeOpacity={0.7}
@@ -127,14 +129,14 @@ export default function App() {
         ) : (
           <View style={styles.brandContainer}>
             <Text style={styles.brandTitle}>SyncVault</Text>
-            <Text style={styles.brandSub}>Réseau local & Reader</Text>
+            <Text style={styles.brandSub}>Synchronisation locale</Text>
           </View>
         )}
 
         <View style={[styles.p2pBadge, isNearby ? styles.p2pBadgeNearby : styles.p2pBadgeOffline]}>
           <View style={[styles.dot, isNearby ? styles.dotNearby : styles.dotOffline]} />
           <Text style={styles.p2pBadgeText}>
-            {isNearby ? 'AirDrop Direct' : 'Hors-Ligne'}
+            {isNearby ? 'Réseau local' : 'Hors ligne'}
           </Text>
         </View>
       </View>
@@ -168,7 +170,7 @@ export default function App() {
           loadingNote ? (
             <View style={styles.centerLoading}>
               <ActivityIndicator size="large" color="#6366f1" />
-              <Text style={styles.loadingText}>Vérification du hash SHA-256 et chargement...</Text>
+              <Text style={styles.loadingText}>Vérification et ouverture de la note…</Text>
             </View>
           ) : activeNote ? (
             <ObsidianReader
@@ -199,6 +201,8 @@ export default function App() {
       <View style={styles.bottomNav}>
         <TouchableOpacity
           style={[styles.navTab, activeTab === 'sync' && styles.navTabActive]}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: activeTab === 'sync' }}
           onPress={() => setActiveTab('sync')}
         >
           <Radio size={22} color={activeTab === 'sync' ? '#6366f1' : '#64748b'} />
@@ -209,6 +213,8 @@ export default function App() {
 
         <TouchableOpacity
           style={[styles.navTab, activeTab === 'obsidian' && styles.navTabActive]}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: activeTab === 'obsidian' }}
           onPress={() => setActiveTab('obsidian')}
         >
           <FileText size={22} color={activeTab === 'obsidian' ? '#6366f1' : '#64748b'} />
@@ -219,6 +225,8 @@ export default function App() {
 
         <TouchableOpacity
           style={[styles.navTab, activeTab === 'player' && styles.navTabActive]}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: activeTab === 'player' }}
           onPress={() => setActiveTab('player')}
         >
           <Headphones size={22} color={activeTab === 'player' ? '#6366f1' : '#64748b'} />
@@ -320,6 +328,7 @@ const styles = StyleSheet.create({
     borderTopColor: '#1e293b'
   },
   navTab: {
+    minHeight: 44,
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center'

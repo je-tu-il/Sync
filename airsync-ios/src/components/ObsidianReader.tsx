@@ -129,7 +129,7 @@ export const ObsidianReader: React.FC<ObsidianReaderProps> = ({
       // Paragraphe standard avec Wikilinks interactifs
       elements.push(
         <Text key={i} style={styles.paragraph}>
-          {this.renderLineWithWikilinks(line, i)}
+          {renderLineWithWikilinks(line, i)}
         </Text>
       );
     }
@@ -138,7 +138,7 @@ export const ObsidianReader: React.FC<ObsidianReaderProps> = ({
   };
 
   // Transformation des [[Wikilinks]] en composants cliquables
-  private renderLineWithWikilinks(line: string, lineKey: number): React.ReactNode {
+  function renderLineWithWikilinks(line: string, lineKey: number): React.ReactNode {
     const parts: React.ReactNode[] = [];
     const wikilinkRegex = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g;
     let lastIndex = 0;
@@ -173,77 +173,75 @@ export const ObsidianReader: React.FC<ObsidianReaderProps> = ({
     return parts.length > 0 ? parts : line;
   }
 
-  render() {
-    return (
-      <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
-        {/* En-tête de la note */}
-        <View style={styles.header}>
-          <View style={styles.titleRow}>
-            <FileText size={24} color="#6366f1" style={{ marginRight: 8 }} />
-            <Text style={styles.title}>{note.title}</Text>
-          </View>
-          <Text style={styles.filenameText}>{filename}</Text>
+  return (
+    <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
+      {/* En-tête de la note */}
+      <View style={styles.header}>
+        <View style={styles.titleRow}>
+          <FileText size={24} color="#6366f1" style={{ marginRight: 8 }} />
+          <Text style={styles.title}>{note.title}</Text>
         </View>
+        <Text style={styles.filenameText}>{filename}</Text>
+      </View>
 
-        {/* Métadonnées & Frontmatter YAML */}
-        {(note.tags.length > 0 || note.frontmatter.date) && (
-          <View style={styles.metadataCard}>
-            {note.frontmatter.date && (
-              <Text style={styles.dateText}>📅 {note.frontmatter.date}</Text>
-            )}
-            {note.tags.length > 0 && (
-              <View style={styles.tagsContainer}>
-                {note.tags.map(tag => (
-                  <View key={tag} style={styles.tagBadge}>
-                    <Tag size={12} color="#818cf8" style={{ marginRight: 4 }} />
-                    <Text style={styles.tagText}>{tag}</Text>
-                  </View>
-                ))}
-              </View>
-            )}
-          </View>
-        )}
-
-        {/* Wikilinks détectés dans la note */}
-        {note.wikilinks.length > 0 && (
-          <View style={styles.wikilinksBox}>
-            <View style={styles.wikilinksBoxHeader}>
-              <Link size={14} color="#a855f7" style={{ marginRight: 6 }} />
-              <Text style={styles.wikilinksBoxTitle}>Connexions Obsidian ({note.wikilinks.length})</Text>
-            </View>
-            <View style={styles.wikilinksPills}>
-              {note.wikilinks.map(wl => (
-                <TouchableOpacity
-                  key={wl}
-                  style={styles.wikilinkPill}
-                  onPress={() => onWikilinkPress(wl)}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.wikilinkPillText}>{wl}</Text>
-                </TouchableOpacity>
+      {/* Métadonnées & Frontmatter YAML */}
+      {(note.tags.length > 0 || note.frontmatter.date) && (
+        <View style={styles.metadataCard}>
+          {note.frontmatter.date && (
+            <Text style={styles.dateText}>📅 {note.frontmatter.date}</Text>
+          )}
+          {note.tags.length > 0 && (
+            <View style={styles.tagsContainer}>
+              {note.tags.map(tag => (
+                <View key={tag} style={styles.tagBadge}>
+                  <Tag size={12} color="#818cf8" style={{ marginRight: 4 }} />
+                  <Text style={styles.tagText}>{tag}</Text>
+                </View>
               ))}
             </View>
-          </View>
-        )}
+          )}
+        </View>
+      )}
 
-        {/* Corps du document */}
-        <View style={styles.body}>{renderContent()}</View>
-
-        {/* Badge d'intégrité SHA-256 */}
-        {verification && (
-          <View style={[styles.integrityBadge, verification.verified ? styles.integrityOk : styles.integrityWarn]}>
-            <ShieldCheck size={16} color={verification.verified ? '#10b981' : '#ef4444'} style={{ marginRight: 6 }} />
-            <Text style={styles.integrityText}>
-              {verification.verified
-                ? `Vérification cryptographique SHA-256 conforme bit-à-bit (${verification.serverHash.substring(0, 12)}...)`
-                : 'Attention : le hash local diffère du serveur'}
-            </Text>
+      {/* Wikilinks détectés dans la note */}
+      {note.wikilinks.length > 0 && (
+        <View style={styles.wikilinksBox}>
+          <View style={styles.wikilinksBoxHeader}>
+            <Link size={14} color="#a855f7" style={{ marginRight: 6 }} />
+            <Text style={styles.wikilinksBoxTitle}>Connexions Obsidian ({note.wikilinks.length})</Text>
           </View>
-        )}
-      </ScrollView>
-    );
-  }
-}
+          <View style={styles.wikilinksPills}>
+            {note.wikilinks.map(wl => (
+              <TouchableOpacity
+                key={wl}
+                style={styles.wikilinkPill}
+                onPress={() => onWikilinkPress(wl)}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.wikilinkPillText}>{wl}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+      )}
+
+      {/* Corps du document */}
+      <View style={styles.body}>{renderContent()}</View>
+
+      {/* Badge d'intégrité SHA-256 */}
+      {verification && (
+        <View style={[styles.integrityBadge, verification.verified ? styles.integrityOk : styles.integrityWarn]}>
+          <ShieldCheck size={16} color={verification.verified ? '#10b981' : '#ef4444'} style={{ marginRight: 6 }} />
+          <Text style={styles.integrityText}>
+            {verification.verified
+              ? `Vérification cryptographique SHA-256 conforme bit-à-bit (${verification.serverHash.substring(0, 12)}...)`
+              : 'Attention : le hash local diffère du serveur'}
+          </Text>
+        </View>
+      )}
+    </ScrollView>
+  );
+};
 
 const styles = StyleSheet.create({
   container: {
