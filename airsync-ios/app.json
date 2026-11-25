@@ -13,11 +13,17 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.syncvault.app",
+      "config": {
+        "usesNonExemptEncryption": false
+      },
       "infoPlist": {
         "UIBackgroundModes": [
           "audio"
         ],
-        "NSLocalNetworkUsageDescription": "SyncVault se connecte à votre ordinateur sur le réseau local pour accéder à vos notes et fichiers audio."
+        "NSLocalNetworkUsageDescription": "SyncVault se connecte à votre ordinateur sur le réseau local pour accéder à vos notes et fichiers audio.",
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        }
       }
     }
   }

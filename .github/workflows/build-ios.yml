@@ -1,0 +1,141 @@
+name: Build SyncVault iOS IPA
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-ios:
+    name: Build Unsigned SyncVault iOS IPA (LiveContainer)
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+          cache-dependency-path: airsync-ios/package-lock.json
+
+      - name: Ensure CocoaPods
+        run: |
+          pod --version || sudo gem install cocoapods --no-document
+
+      - name: Install dependencies
+        working-directory: airsync-ios
+        run: npm ci
+
+      - name: TypeScript check
+        working-directory: airsync-ios
+        run: npm run typecheck
+
+      - name: Run workflow and config tests
+        working-directory: airsync-ios
+        run: npm test
+
+      - name: Validate Expo prebuild configuration
+        working-directory: airsync-ios
+        run: npx --no-install expo config --type prebuild --json > /dev/null
+
+      - name: Expo prebuild iOS
+        working-directory: airsync-ios
+        run: npx expo prebuild --platform ios --clean --no-install
+
+      - name: Cache CocoaPods
+        uses: actions/cache@v4
+        with:
+          path: ~/.cocoapods/cache
+          key: ${{ runner.os }}-cocoapods-cache-${{ hashFiles('airsync-ios/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-cocoapods-cache-
+
+      - name: Install CocoaPods dependencies
+        working-directory: airsync-ios/ios
+        run: pod install --repo-update
+
+      - name: Build unsigned iOS app and package IPA
+        working-directory: airsync-ios/ios
+        run: |
+          WORKSPACE=$(find . -maxdepth 1 -name "*.xcworkspace" | head -n 1)
+          test -n "$WORKSPACE" || { echo "Error: .xcworkspace was not generated"; exit 1; }
+          SCHEME=$(xcodebuild -workspace "$WORKSPACE" -list -json | jq -r '.workspace.schemes[0]')
+          test -n "$SCHEME" && test "$SCHEME" != "null" || { echo "Error: Xcode scheme not found"; exit 1; }
+          echo "Building workspace=$WORKSPACE scheme=$SCHEME"
+
+          xcodebuild -workspace "$WORKSPACE" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            clean build
+
+          APP_PATH=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
+          test -n "$APP_PATH" || { echo "Error: .app bundle not produced"; exit 1; }
+
+          rm -rf Payload
+          mkdir -p Payload
+          cp -r "$APP_PATH" Payload/
+          zip -r "${{ github.workspace }}/SyncVault-unsigned.ipa" Payload
+          ls -lh "${{ github.workspace }}/SyncVault-unsigned.ipa"
+
+      - name: Upload iOS IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SyncVault-ios-unsigned-ipa
+          path: SyncVault-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Publish GitHub Release
+    needs: [build-ios]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
+    permissions:
+      contents: write
+    steps:
+      - name: Download iOS IPA artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: SyncVault-ios-unsigned-ipa
+          path: release-files
+
+      - name: Determine release tag
+        id: vars
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            echo "tag=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=v1.0.0" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.vars.outputs.tag }}
+          name: "SyncVault ${{ steps.vars.outputs.tag }}"
+          body: |
+            ## SyncVault iOS (Unsigned IPA)
+
+            - **SyncVault-unsigned.ipa**: Unsigned IPA compatible with LiveContainer, AltStore, SideStore, Sideloadly, and TrollStore.
+          files: |
+            release-files/*.ipa
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
